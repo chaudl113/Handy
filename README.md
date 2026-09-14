@@ -1,5 +1,26 @@
 # Meetdy
 
+## Fork of Handy — what I built
+
+Meetdy is a fork of [Handy](https://github.com/cjpais/Handy) by CJ Pais.
+Handy is a local speech-to-text app. Most of the dictation code comes from Handy.
+
+I added **Meeting Mode**. It records a meeting to a WAV file, transcribes it,
+and saves it in a meeting history.
+
+| What            | Details                                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Feature I added | Meeting Mode: start, pause, resume, stop a meeting; transcribe it (retry if it fails); speaker labels (diarization); notes, action items, tags; meeting history. System audio capture works on macOS 13+ only.                                                                             |
+| Files I own     | `src-tauri/src/managers/meeting/` (6 files), `src-tauri/src/commands/meeting.rs`, `src-tauri/src/audio_toolkit/mixed_recorder.rs`, `src-tauri/src/managers/diarization.rs`, `src-tauri/src/managers/meeting_logger.rs`, `src/components/meeting/` (27 files), `src/stores/meetingStore.ts` |
+| My commits      | 108 commits up to `4983924` (author `chaudl113` or `longtn`)                                                                                                                                                                                                                               |
+| Tests I wrote   | 37 Rust tests in `src-tauri/src/managers/meeting/tests.rs`, 2 in `src-tauri/src/managers/meeting/wav_writer.rs`. No frontend tests yet.                                                                                                                                                    |
+| Session state   | `MeetingStatus` has 6 states: Idle, Recording, Processing, Completed, Failed, Interrupted (`src-tauri/src/managers/meeting/models.rs`)                                                                                                                                                     |
+| CI              | `.github/workflows/ci.yml`: `cargo test --lib` on Ubuntu, macOS and Windows; ESLint, Prettier, Clippy on Ubuntu                                                                                                                                                                            |
+
+The rest of this README comes from Handy.
+
+---
+
 **A free, open source, and extensible speech-to-text application that works completely offline.**
 
 Meetdy is a cross-platform desktop application built with Tauri (Rust + React/TypeScript) that provides simple, privacy-focused speech transcription. Press a shortcut, speak, and have your words appear in any text field—all without sending your voice to the cloud.

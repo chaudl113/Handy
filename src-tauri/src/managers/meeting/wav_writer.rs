@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 /// Key features:
 /// - Uses `AtomicBool` to signal when finalization starts
 /// - Callback checks `closed` flag before writing samples
-/// - `finalize_with_timeout` retries with exponential backoff
+/// - `finalize_with_timeout` retries every 10 ms until the timeout
 pub(crate) struct WavWriterHandle {
     inner: Arc<Mutex<Option<WavWriter<File>>>>,
     closed: Arc<AtomicBool>,
@@ -37,14 +37,18 @@ impl WavWriterHandle {
             return Ok(()); // Silently ignore writes after close
         }
 
-        if let Ok(mut guard) = self.inner.lock() {
-            if let Some(writer) = guard.as_mut() {
+        // A poisoned lock means another thread panicked mid-write; report it
+        // instead of silently dropping the samples.
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|e| anyhow::anyhow!("WAV writer lock poisoned: {}", e))?;
+        if let Some(writer) = guard.as_mut() {
             for sample in samples {
                 let sample_i16 = (*sample * i16::MAX as f32) as i16;
                 writer
                     .write_sample(sample_i16)
                     .map_err(|e| anyhow::anyhow!("Failed to write sample: {}", e))?;
-            }
             }
         }
         Ok(())
@@ -63,7 +67,7 @@ impl WavWriterHandle {
 
         let deadline = Instant::now() + timeout;
 
-        // 2. Retry loop with exponential backoff
+        // 2. Retry loop with a fixed 10 ms sleep
         loop {
             if let Ok(mut guard) = self.inner.try_lock() {
                 if let Some(writer) = guard.take() {
@@ -122,5 +126,46 @@ impl Clone for WavWriterHandle {
             inner: Arc::clone(&self.inner),
             closed: Arc::clone(&self.closed),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn new_handle(dir: &tempfile::TempDir) -> WavWriterHandle {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 16000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let file = File::create(dir.path().join("test.wav")).unwrap();
+        let writer = WavWriter::new(file, spec).unwrap();
+        WavWriterHandle::new(writer)
+    }
+
+    #[test]
+    fn write_samples_ok_on_healthy_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let handle = new_handle(&dir);
+        assert!(handle.write_samples(&[0.0, 0.5, -0.5]).is_ok());
+    }
+
+    #[test]
+    fn write_samples_returns_err_when_lock_poisoned() {
+        let dir = tempfile::tempdir().unwrap();
+        let handle = new_handle(&dir);
+
+        let poisoner = handle.clone();
+        let _ = thread::spawn(move || {
+            let _guard = poisoner.inner.lock().unwrap();
+            panic!("poison the WAV writer lock");
+        })
+        .join();
+        assert!(handle.inner.is_poisoned());
+
+        let err = handle.write_samples(&[0.1, 0.2]).unwrap_err();
+        assert!(err.to_string().contains("poisoned"), "got: {err}");
     }
 }
