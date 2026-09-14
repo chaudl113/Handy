@@ -31,6 +31,16 @@ recording_*
 # Auto Claude data directory
 .auto-claude/
 
+# Local AI agent state and tooling (not part of the app)
+.auto-claude-status
+.claude/
+.agents/
+.opencode/
+.pi/
+.maestro/
+.codegraph/
+.serena/
+
 # ML models — large binary files, downloaded by CI (see build.yml)
 src-tauri/resources/models/*.onnx
 
